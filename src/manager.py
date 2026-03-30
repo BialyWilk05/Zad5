@@ -29,9 +29,36 @@ class Manager:
             return None
         total = 0.0
         for bill in self.bills:
-            match_apartment = bill.apartment_key == apartment_key
-            match_year = (year is None) or (bill.date.year == year)
-            match_month = (month is None) or (bill.date.month == month)
+            match_apartment = bill.apartment == apartment_key
+            match_year = (year is None) or (bill.settlement_year == year)
+            match_month = (month is None) or (bill.settlement_month == month)
             if match_apartment and match_year and match_month:
-                total += bill.amount
+                total += bill.amount_pln
         return total
+    
+    def get_apartment_settlement(self, apartment_key: str, year: int = None, month: int = None):
+        costs = self.get_apartment_costs(apartment_key, year, month)
+        if costs is None:
+            return None
+        total_payments = 0.0
+        for transfer in self.transfers:
+            tenant = self.tenants.get(transfer.tenant)
+            if tenant and tenant.apartment == apartment_key:
+                match_year = (year is None) or (transfer.settlement_year == year)
+                match_month = (month is None) or (transfer.settlement_month == month)
+                
+                if match_year and match_month:
+                    total_payments += transfer.amount_pln
+
+        return total_payments - costs
+
+    def get_tenant_settlements(self, apartment_key: str, year: int, month: int):
+        total_costs = self.get_apartment_costs(apartment_key, year, month)
+        active_tenants = [
+        t_id for t_id, t in self.tenants.items() 
+        if t.apartment == apartment_key
+        ]
+        if not active_tenants or total_costs is None or total_costs == 0:
+            return {}
+        share = total_costs / len(active_tenants)
+        return {t_id: round(share, 2) for t_id in active_tenants}
